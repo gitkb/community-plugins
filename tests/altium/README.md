@@ -1,6 +1,6 @@
 # Test the standalone Altium preview
 
-From a Git checkout, use Node.js 22.19 or newer and Python 3.14. The suite uses the standard library. Set `ALTIUM_PYTHON` to the Python executable if needed.
+From a Git checkout, use Node.js 22.19 or newer and Python 3.14. The suite uses the standard library. Set `ALTIUM_PYTHON` to the Python executable path if needed, not a launcher command such as `py -3.14`. On Windows, use an approved test environment that permits creating symbolic links in a temporary directory for the path safety tests.
 
 ```sh
 npm run validate:marketplace

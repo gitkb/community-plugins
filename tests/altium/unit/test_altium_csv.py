@@ -30,8 +30,8 @@ class AltiumCsv(unittest.TestCase):
         self.dest.mkdir(parents=True)
 
     def convert(self, bom=BOM, placements=PLACE, units=None):
-        self.bom.write_text(bom, encoding="utf-8")
-        self.placements.write_text(placements, encoding="utf-8")
+        self.bom.write_text(bom, encoding="utf-8", newline="")
+        self.placements.write_text(placements, encoding="utf-8", newline="")
         return altium_csv.normalize(self.bom, self.placements, self.dest, units=units)
 
     def test_designer_report_banner_keeps_units_and_never_follows_the_printed_path(self):
