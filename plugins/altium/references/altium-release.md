@@ -95,7 +95,12 @@ Include every copper layer, the board profile, and top and bottom solder
 mask, paste and legend. Export empty paste or legend layers when appropriate.
 Use a common `TF.SameCoordinates` identifier and unit system. Supply either
 X2 through-drill layers or Altium Excellon NC drill files with tool definitions
-and coordinates. Include every needed hole and slot output. Check the drill
+and coordinates. For NC, use absolute drill hits: select a defined tool
+before each group, start with both X and Y, and select again after `T00`.
+Subsequent hits may omit an unchanged axis. Routed slots, rapid moves and
+other unsupported NC commands stop automatic export. Use supported X2
+outputs or review the complete job manually; never omit holes or slots to
+pass the check. Check the drill
 registration in a viewer. Keep unrelated files and subdirectories out of the
 fabrication folder. Use simple filenames and Gerber extensions beginning
 with `.g`, or `.txt`, `.drl` or `.xln` for NC files.

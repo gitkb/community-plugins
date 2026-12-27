@@ -184,6 +184,58 @@ class Release(unittest.TestCase):
         self.capture()
         self.export("undefined NC")
 
+    def test_rejects_drilling_before_selection(self):
+        (self.fab / "drill.gbr").unlink()
+        (self.fab / "holes.TXT").write_text(NC.replace("T01", "X10Y20\nT01"))
+        self.capture()
+        self.export("active NC drill tool")
+
+    def test_rejects_drilling_after_deselection(self):
+        (self.fab / "drill.gbr").unlink()
+        (self.fab / "holes.TXT").write_text(NC.replace("M30", "T00\nX30Y40\nT01\nM30"))
+        self.capture()
+        self.export("active NC drill tool")
+
+    def test_rejects_modal_hit_without_tool(self):
+        (self.fab / "drill.gbr").unlink()
+        (self.fab / "holes.TXT").write_text(NC.replace("M30", "T00\nY40\nM30"))
+        self.capture()
+        self.export("active NC drill tool")
+
+    def test_rejects_program_end_before_more_hits(self):
+        (self.fab / "drill.gbr").unlink()
+        (self.fab / "holes.TXT").write_text(NC.replace("M30", "M30\nX30Y40\nM30"))
+        self.capture()
+        self.export("NC drill command")
+
+    def test_rejects_positioning_without_a_drill_hit(self):
+        (self.fab / "drill.gbr").unlink()
+        (self.fab / "holes.TXT").write_text(NC.replace("X010000", "G00X010000"))
+        self.capture()
+        self.export("NC drill command")
+
+    def test_rejects_incomplete_first_hit_even_with_later_full_coordinates(self):
+        (self.fab / "drill.gbr").unlink()
+        (self.fab / "holes.TXT").write_text(NC.replace("T01", "T01\nX10"))
+        self.capture()
+        self.export("both X and Y")
+
+    def test_rejects_changing_units_in_drill_program(self):
+        (self.fab / "drill.gbr").unlink()
+        (self.fab / "holes.TXT").write_text(NC.replace("T01", "M72\nT01"))
+        self.capture()
+        self.export("NC drill command")
+
+    def test_nc_reselection_and_modal_coordinates(self):
+        (self.fab / "drill.gbr").unlink()
+        program = NC.replace("%\n", "T02C1.000\n%\nG90\nM71\nG05\n")
+        program = program.replace("M30", "X+12.3\nT00\n; second tool\nT2\nX0Y-1.5\nY3\nT00\nM30")
+        (self.fab / "holes.TXT").write_text(program)
+        self.capture()
+        self.export()
+        with ZipFile(self.root / "out/fabrication.zip") as archive:
+            self.assertEqual(archive.read("holes.TXT"), (self.fab / "holes.TXT").read_bytes())
+
     def test_rejects_zero_drill_size(self):
         (self.fab / "drill.gbr").unlink()
         (self.fab / "holes.TXT").write_text(NC.replace("0.800", "0.000"))

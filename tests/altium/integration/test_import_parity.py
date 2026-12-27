@@ -61,6 +61,35 @@ class ImportKit(unittest.TestCase):
             self.assertNotEqual(changed.returncode, 0)
             self.assertIn("placed/Design.sch differs", changed.stderr)
 
+    def test_extracted_kit_stages_each_plan_once_without_claiming_native_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.build_kit(root)
+            kit = root / "kit"
+            board = root / "placed/Indicator.PcbDoc"
+            board.parent.mkdir()
+            board.write_bytes(b"opaque board for staging only")
+            # Use the EAGLE spelling, without changing the slash-prefixed control.
+            control = json.loads((kit / "control/route.json").read_bytes())
+            plan = root / "route.json"
+            plan.write_text(json.dumps(dict(control, net="LED_A")), encoding="utf-8")
+            for action, source in (("route", plan), ("layout", kit / "import/routed/layout.json")):
+                with self.subTest(action=action):
+                    dest = root / (action + "-review")
+                    scripts = kit / "plugins/altium/scripts"
+                    cmd = [sys.executable, "-IS", scripts / f"altium_{action}.py", board, source, dest]
+                    run = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=15)
+                    self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
+                    result = json.loads(run.stdout)
+                    self.assertEqual(result["native_checks"], "not run")
+                    self.assertEqual((dest / result["board"]).read_bytes(), board.read_bytes())
+                    self.assertIn("LED_A", (dest / result["request"]).read_text().splitlines())
+                    script = action.title() + ".pas"
+                    self.assertEqual((dest / script).read_bytes(), (scripts / "altium_designer" / script).read_bytes())
+                    repeat = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=15)
+                    self.assertNotEqual(repeat.returncode, 0)
+                    self.assertEqual(json.loads((dest / "prepared.json").read_bytes())["board"], result["board"])
+
     @unittest.skipUnless(os.environ.get("PE_KICAD_CLI") and os.environ.get("PE_KICAD_PYTHON")
                          and sys.platform == "darwin", "Requires the KiCad 9.0.2 macOS bundle")
     def test_kicad_import_parity(self):

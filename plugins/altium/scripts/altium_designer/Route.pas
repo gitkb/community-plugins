@@ -174,11 +174,15 @@ begin
 end;
 
 procedure ReviewRoute(DoApply);
-var Board, Current, Lines, Layer, Width, A, B, Summary, Present;
+var Board, BoardPath, BoardAddress, Lines, Layer, Width, A, B, Summary, Present,
+    NetAddress, AX, AY, BX, BY;
 begin
     RequireRoute(PCBServer <> nil, 'Open the copied PCB in Altium Designer.');
     Board := PCBServer.GetCurrentPCBBoard;
     RequireRoute(Board <> nil, 'Activate the copied PCB.');
+    RequireRoute(not Board.IsLibrary, 'Expected a board document.');
+    BoardPath := Board.FileName;
+    BoardAddress := Board.I_ObjectAddress;
     Lines := TStringList.Create;
     try
         if not LoadRequest(Board, Lines) then Exit;
@@ -201,11 +205,25 @@ begin
             ShowMessage(Summary + 'No track found. Verify the open connection and clear path before ApplyRoute.');
             Exit;
         end;
+        { Remember values, not live pad references, across the confirmation dialog. }
+        NetAddress := A.Net.I_ObjectAddress;
+        AX := A.X;
+        AY := A.Y;
+        BX := B.X;
+        BY := B.Y;
         if MessageDlg(Summary + 'Add one straight track to this copy? Clearance is unchecked. Nothing will be saved.',
                       mtConfirmation, MkSet(mbYes, mbNo), 0) <> mrYes then Exit;
-        Current := PCBServer.GetCurrentPCBBoard;
-        RequireRoute(Current <> nil, 'Board closed.');
-        RequireRoute(Current.I_ObjectAddress = Board.I_ObjectAddress, 'Active board changed.');
+        Board := PCBServer.GetCurrentPCBBoard;
+        RequireRoute(Board <> nil, 'Board closed.');
+        RequireRoute(Board.I_ObjectAddress = BoardAddress, 'Active board changed.');
+        RequireRoute(CompareStr(Board.FileName, BoardPath) = 0, 'Board path changed.');
+        A := FindPad(Board, Lines.Strings[2], Lines.Strings[3], Lines.Strings[4], Layer);
+        B := FindPad(Board, Lines.Strings[2], Lines.Strings[5], Lines.Strings[6], Layer);
+        RequireRoute((A.Net.I_ObjectAddress = NetAddress) and (B.Net.I_ObjectAddress = NetAddress),
+                     'Pad net changed during review.');
+        RequireRoute((A.X = AX) and (A.Y = AY) and (B.X = BX) and (B.Y = BY),
+                     'Pad centers changed during review.');
+        RequireRoute(not HasRoute(Board, A, B, Layer, Width), 'Track added during review.');
         try
             InsertTrack(Board, A, B, Layer, Width);
             RequireRoute(HasRoute(Board, A, B, Layer, Width), 'Track missing after insertion.');

@@ -13,7 +13,8 @@ extension and license. You can do the manual checks without MCP.
 Extract the entire ZIP to a short writable path. Open PowerShell in the
 folder containing this file. Review the plugin and scripts before running
 them. These commands register the folder as a local Codex marketplace and
-install its preview. Keep the folder in place.
+install its preview. Keep the folder in place. Run each block in order and
+stop on any error. Never reuse output from an earlier run.
 
 ```powershell
 $kit = (Get-Location).Path
@@ -21,21 +22,25 @@ $env:ALTIUM_PLUGIN = Join-Path $kit 'plugins\altium'
 $ad = Join-Path $env:ALTIUM_PLUGIN 'scripts\altium.py'
 $control = Join-Path $kit 'control'
 py -3.14 -IS .\check_kit.py
-if ($LASTEXITCODE -ne 0) { throw 'Stop and check kit integrity and Python' }
+if (-not $? -or $LASTEXITCODE -ne 0) { throw 'Stop and check kit integrity and Python' }
 codex plugin marketplace add $kit
+if (-not $? -or $LASTEXITCODE -ne 0) { throw 'Check the preview marketplace registration' }
 codex plugin add altium@altium-preview
+if (-not $? -or $LASTEXITCODE -ne 0) { throw 'Check the Altium preview installation' }
 codex plugin list --marketplace altium-preview
+if (-not $? -or $LASTEXITCODE -ne 0) { throw 'Could not list the preview marketplace' }
 ```
 
-Confirm that the preview is installed. Start a new Codex session for this
-test and select the preview if you have multiple copies. Keep the PowerShell
-window open for the commands below. Create a fresh sibling folder for edits.
+Confirm that the preview is installed and enabled. In a fresh Codex session,
+select this preview and confirm that its Altium skills are available. The
+PowerShell commands below use the extracted files, not the installed copy.
+Keep this window open. Create a fresh sibling folder for edits.
 
 ```powershell
 $work = Join-Path (Split-Path $kit -Parent) 'indicator-test'
 New-Item -ItemType Directory -Path $work -ErrorAction Stop
-Set-Location $work
-Copy-Item "$kit\import\routed\layout.json" .
+Set-Location -LiteralPath $work -ErrorAction Stop
+Copy-Item -LiteralPath "$kit\import\routed\layout.json" -Destination . -ErrorAction Stop
 ```
 
 ## Import the routed indicator first
@@ -65,13 +70,16 @@ Compile the project. Export **Design → Netlist for Project → Protel**
 to the work folder as `Indicator.NET`. With MCP, also compare an independent
 table of compiled pins by substituting `observed.csv` below. Use UTF-8
 and the header `Net,Designator,Pin`. Keep the observed data independent.
-The example below assumes Designer dropped all three leading slashes.
-Omit each rename whose original spelling was retained.
+The control prefixes all three net names with a slash. The EAGLE import
+uses the unprefixed names shown below. Check the actual export before
+mapping names and omit a rename if the exported net includes the slash.
 
 ```powershell
 py -3.14 -IS $ad inspect .\project\Indicator.PrjPcb
+if (-not $? -or $LASTEXITCODE -ne 0) { throw 'Check the saved project and document paths' }
 py -3.14 -IS $ad compare-nets "$control\expected.csv" .\Indicator.NET `
   --rename '/VCC=VCC' --rename '/LED_A=LED_A' --rename '/RETURN=RETURN'
+if (-not $? -or $LASTEXITCODE -ne 0) { throw 'Review the netlist and every pin difference before proceeding' }
 ```
 
 Require a match on three nets and six pins. Investigate every difference.
@@ -85,12 +93,22 @@ the example path to point to this **unrouted** PcbDoc.
 
 ```powershell
 py -3.14 -IS "$env:ALTIUM_PLUGIN\scripts\altium_layout.py" .\placed\Indicator.PcbDoc .\layout.json .\layout-review
+if (-not $? -or $LASTEXITCODE -ne 0) { throw 'Layout staging failed. Do not open a previous copy' }
 ```
 
 Follow the [layout exercise](../../../../plugins/altium/references/altium-layout.md).
 On the staged copy, use `InspectLayout`, then `ApplyLayout`. Test cancellation,
 Undo and persistence on reopening. Compare with the first board. Require
 the same three nets, six segments, zero opens and clean native checks.
+
+Test the [single-track workflow](../../../../plugins/altium/references/altium-routing.md)
+separately. On a **fresh** copy of the routed import, remove just the LED_A
+track, verify one open, then save and stage that copy. In a working copy
+of the control plan, use the exact exported LED_A net name. Cancel
+the first confirmation and verify nothing changed. Confirm once, then
+repeat: the second run must not insert a duplicate. If the board, path,
+pads or copper change during review, stop and inspect a fresh copy. On a
+partial edit, close without saving. Do not count staging as a Designer pass.
 
 ## Verify and package the accepted revision
 

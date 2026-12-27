@@ -150,8 +150,9 @@ def check_gerber(data, layers):
 
 def nc_drill(data):
     header, sep, body = data.partition("\n%\n")
-    require(header.startswith("M48\n") and sep and body.endswith("\nM30") and
-            re.search(r"^(METRIC|INCH)(?:,[LT]Z)?$", header, re.M), "Expected Altium Excellon drill output")
+    units = re.findall(r"^(METRIC|INCH)(?:,[LT]Z)?$", header, re.M)
+    require(header.startswith("M48\n") and sep and body.endswith("\nM30") and len(units) == 1,
+            "Expected Altium Excellon drill output")
     tools = set()
     for line in header.splitlines():
         if line.startswith("T"):
@@ -159,9 +160,26 @@ def nc_drill(data):
             require(tool and int(tool[1]) > 0 and int(tool[1]) not in tools and float(tool[2]) > 0,
                     "Invalid or duplicate NC drill definition")
             tools.add(int(tool[1]))
-    selected = {int(n) for n in re.findall(r"^T(\d+)$", body, re.M)} - {0}
-    require(selected and selected <= tools and re.search(r"^(?:G00)?X[+-]?\d+(?:\.\d+)?Y[+-]?\d+(?:\.\d+)?$", body, re.M),
-            "Missing drill coordinates or undefined NC drill tool")
+
+    # A later tool selection cannot authorize an earlier hole. T00 unloads the tool.
+    active = 0
+    have_position = False
+    unit_code = "M71" if units[0] == "METRIC" else "M72"
+    axis = r"[+-]?[0-9]+(?:\.[0-9]+)?"
+    for raw in body.splitlines()[:-1]:  # final M30 checked above
+        line = raw.partition(";")[0].strip()
+        if not line or line in ("G90", "G05", unit_code):
+            continue
+        if re.fullmatch(r"T[0-9]+", line):
+            active = int(line[1:])
+            require(active == 0 or active in tools, "Selected undefined NC drill tool")
+            continue
+        hit = re.fullmatch(rf"(X{axis})?(Y{axis})?", line)
+        require(hit, "Unsupported or malformed NC drill command")
+        require(active, "Missing active NC drill tool at coordinate")
+        require(have_position or (hit[1] and hit[2]), "First NC drill hit needs both X and Y")
+        have_position = True
+    require(have_position, "Missing NC drill coordinates")
 
 
 def fabrication(root, record, layers):

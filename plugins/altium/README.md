@@ -63,6 +63,8 @@ For live work, use a licensed Windows installation of Designer 26.5 or later. Sc
 
 ## Use with Physical Engineering
 
+For both plugins, include `.agents/plugins`, `plugins/altium` and `plugins/physical-engineering` in a sparse checkout. After refreshing the marketplace, run `codex plugin add physical-engineering@community-plugins` even if you had an earlier version. Check for `0.5.0-preview.4` or later and start a fresh chat.
+
 An Altium-only review can stop at the checked board outputs. For enclosure fit, purchasing, revision impact or an engineering handoff, give the optional Physical Engineering plugin the [reviewed snapshot and separate digest](references/altium.md#share-a-snapshot-with-physical-engineering). Retain the editable design in Designer. A changed board needs fresh exports.
 
 ## Remove
