@@ -50,6 +50,11 @@ def key(value):
 
 def table(path, placement, variant=None):
     """Allow the standard pick-and-place preamble, never skip unknown data rows."""
+    def check_variant(value):
+        if value and variant is not None and value != variant:
+            report = "Placement" if placement else "BOM"
+            raise ValueError(f"{report} variant {value!r} differs from {variant!r}")
+
     units = None
     seen = set()
     try:
@@ -90,8 +95,8 @@ def table(path, placement, variant=None):
                         value = value.strip() or other
                         if field == "units":
                             units = unit(value)
-                        if field == "variant" and value and variant is not None and value != variant:
-                            raise ValueError(f"Placement variant {value!r} differs from {variant!r}")
+                        if field == "variant":
+                            check_variant(value)
                         continue
                     header = [cell.strip() for cell in cells]
                     continue
@@ -103,6 +108,9 @@ def table(path, placement, variant=None):
 
     names, axes = [], {}
     for heading in header:
+        # Consolidated BomDoc quantities are per variant, not per fitted row.
+        if not placement and re.search(r"^qty\s*@|\s-\s+qty$", heading, re.I):
+            raise ValueError("Export a BOM for a single variant, not consolidated quantities")
         name = key(heading)
         if re.fullmatch(r"(?:manufacturer|supplier)(?:partnumber)?[0-9]+", name) and name not in NAMES:
             raise ValueError(f"Export one selected part and supplier in slot 1, found {heading!r}")
@@ -121,6 +129,10 @@ def table(path, placement, variant=None):
     if placement and (set(axes) != {"X", "Y"} or axes["X"][0] != axes["Y"][0]
                       or not {"Side", "Rotation"} <= set(names)):
         raise ValueError("Need matching Center X/Y or Mid X/Y, Layer and Rotation")
+    if "variant" in names:
+        column = names.index("variant")
+        for cells in rows:
+            check_variant(cells[column].strip())
     return [dict(zip(names, cells)) for cells in rows], axes, units
 
 
@@ -232,7 +244,7 @@ def normalize(bom: Path, placements: Path, dest: Path, *, units: str | None = No
     """Write one row per fitted reference and per machine placement. No native checks."""
     if units not in (None, "mm", "mil"):
         raise ValueError("units must be mm or mil")
-    bom_rows, _, _ = table(bom, False)
+    bom_rows, _, _ = table(bom, False, variant)
     place_rows, axes, preamble = table(placements, True, variant)
     parts, excluded, manual, poses = {}, [], {}, {}
     for ref, row, fit in references(bom_rows):

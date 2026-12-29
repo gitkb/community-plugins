@@ -9,7 +9,10 @@ layouts with the columns below if the converter rejects them.
 ## Bill of materials
 
 In the [Report Manager](https://www.altium.com/documentation/altium-designer/preparing-for-manufacture/output-jobs/bom-report-manager)
-select **CSV (Comma Delimited)**. Start with the column headings. Export
+select one variant and **CSV (Comma Delimited)**. Do not use Consolidated
+View: a row may be fitted in one variant but absent in another. Capture
+rejects columns such as `Qty@Desk` and `Desk - Qty`.
+Start with the column headings. Export
 `Designator`, `Quantity`, `Footprint`, `Comment`, `Manufacturer 1` and
 `Manufacturer Part Number 1`. Select one approved part per group. Group only
 identical parts with the same fit status. Omit subtotals and alternative choices.
@@ -51,9 +54,11 @@ Altium pick-and-place title, printed Windows export path, separator,
 File Design Information block and common metadata above the headings.
 The printed path is never opened. Check the original for private paths
 before sharing it anywhere.
-If the report names a variant, use that exact spelling for `--variant`.
-Capture rejects a conflicting variant. Check variant coverage manually when
-the export omits it. Review the BOM and project revision separately.
+Use the exact `--variant` spelling in the placement preamble and any
+`Variant` column in either report. Capture and verification reject conflicting
+names. Check blank or missing values manually. Review the saved project
+revision separately: the [placement report's Revision](https://www.altium.com/documentation/knowledge-base/altium-designer/pick-and-place-revision-does-not-match-revision-project-parameter)
+can be a version control identifier rather than the project revision.
 Declare one unit throughout, using the report's `Units`, axis headings such
 as `Mid X (mm)`, or suffixes on each coordinate. For bare coordinates pass
 `--units mm` or `--units mil` after checking the export setting. Conflicting

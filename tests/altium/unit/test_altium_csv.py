@@ -114,6 +114,16 @@ class AltiumCsv(unittest.TestCase):
         for filename in ("bom.csv", "placements.csv"):
             self.assertEqual((self.dest / filename).read_bytes(), (other / filename).read_bytes())
 
+    def test_consolidated_quantities_cannot_be_treated_as_all_fitted(self):
+        for columns in ("Qty@Desk,Qty@Field", "Desk - Qty,Field - Qty"):
+            with self.subTest(columns=columns):
+                with self.assertRaisesRegex(ValueError, "single variant"):
+                    self.convert(bom=f"Designator,{columns}\nC1,0,1\n")
+                self.assertEqual(list(self.dest.iterdir()), [])
+
+    def test_order_quantity_is_not_a_variant_quantity(self):
+        self.assertEqual(self.convert(bom="Designator,Qty,Order-Qty\nC1,1,500\n")["fitted"], 1)
+
     def test_reject_uncertain_bom_or_variant(self):
         for bom in (
             "Designator,Qty\nC1,0", "Designator,Qty\nC1,2", "Designator,Qty\nC1,",

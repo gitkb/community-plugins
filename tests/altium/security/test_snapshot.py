@@ -110,3 +110,25 @@ class Snapshot(unittest.TestCase):
         self.assertFalse(self.dest.exists())
         pick.write_text("Variant: Desk\nUnits Used: mm\n" + rows)
         self.capture()
+
+    def test_variant_columns_must_agree_with_capture_and_replay(self):
+        bom, pick = self.root / "bom.csv", self.root / "pick.csv"
+        bom.write_text('Designator,Qty,Variant\n"R1,R2",2,Desk\nU1,1,Field\n')
+        self.capture(error="BOM variant")
+        self.assertFalse(self.dest.exists())
+        bom.write_text(bom.read_text().replace("Field", "Desk"))
+        rows = ("Designator,Center-X(mm),Center-Y(mm),Layer,Rotation,Variant\n"
+                "U1,-4,5,Bottom,270,Desk\nR1,1,2,Top,90,Field\nR2,2,3,Top,0,\n")
+        pick.write_text("Variant: Desk\n" + rows)
+        self.capture(error="Placement variant")
+        self.assertFalse(self.dest.exists())
+
+        # A version-control revision in the report need not be the project revision.
+        pick.write_text("Revision: 12345\n" + rows.replace("Field", "Desk"))
+        self.capture()
+        manifest = self.dest / "manifest.json"
+        record = json.loads(manifest.read_text())
+        record["variant"] = "Field"
+        manifest.write_text(json.dumps(record))
+        (self.dest / "manifest.sha256").write_text(hashlib.sha256(manifest.read_bytes()).hexdigest())
+        self.run_tool("verify", manifest, error="BOM variant")
